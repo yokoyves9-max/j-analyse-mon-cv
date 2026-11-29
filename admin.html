@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Tableau de bord – J'analyse mon CV</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='4' width='24' height='24' fill='none' stroke='%23ff4a1c' stroke-width='7'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Sofia+Sans+Condensed:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#141211,#f4efec);--mute:light-dark(#655e5b,#a69c97);--line:light-dark(#e7e2df,#2e2724);--soft:light-dark(#f6f3f1,#1d1715);--acc:#ff4a1c;--btn:light-dark(#d93a0f,#ff5a2e)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(20px,4vw,48px) max(5vw,16px)}
+h1,.v{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,4vw,44px)}
+h2{font-size:18px;margin:32px 0 10px}
+.sub{color:var(--mute);font-size:14px}
+form{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0;max-width:520px}
+input{flex:1 1 220px;font:inherit;font-size:16px;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:inherit}
+button{min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--btn);background:var(--btn);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:24px}
+.kpi{background:var(--soft);border-radius:14px;padding:16px 18px}
+.kpi .v{font-size:clamp(36px,5vw,52px)}
+.kpi.hi{background:var(--ink);color:var(--bg)}.kpi.hi .sub{color:inherit;opacity:.75}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mute);padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.bar{height:10px;background:var(--acc);border-radius:5px;min-width:2px}
+.err{color:#c9360b;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Tableau de bord</h1>
+<p class="sub">J’analyse mon CV · réservé au propriétaire. Visiteurs comptés sans cookie, une fois par jour et par appareil.</p>
+<form id="f"><input id="code" type="password" autocomplete="current-password" placeholder="Code administrateur" aria-label="Code administrateur"><button>Voir les statistiques</button></form>
+<p id="msg" class="sub" role="status"></p>
+<div id="out"></div>
+</div>
+<script>
+{
+const API='https://ojwqwrzutefoqpiiooac.supabase.co/functions/v1/stats';
+const KEY='sb_publishable_VQG-bGwEmalQ_itvMO96bw__qLw9-PR';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=c=>(c/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+const day=d=>new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});
+function show(d){
+  const t=d.total||{},jours=d.jours||[],max=Math.max(1,...jours.map(j=>j.visiteurs));
+  const v30=jours.reduce((s,j)=>s+j.visiteurs,0),today=jours[0]||{visiteurs:0};
+  $('#out').innerHTML=`<div class="kpis">
+   <div class="kpi hi"><div class="v">${today.visiteurs}</div><span class="sub">visiteurs aujourd’hui</span></div>
+   <div class="kpi"><div class="v">${v30}</div><span class="sub">visiteurs sur 30 jours</span></div>
+   <div class="kpi"><div class="v">${Number(t.analyses)||0}</div><span class="sub">analyses au total</span></div>
+   <div class="kpi"><div class="v">${Number(t.abonnes_actifs)||0}</div><span class="sub">abonnés actifs (30 €/an)</span></div>
+   <div class="kpi"><div class="v">${Number(t.packs)||0}</div><span class="sub">packs vendus (5 analyses, 2 €)</span></div>
+   <div class="kpi"><div class="v">${eur(Number(t.recettes_centimes)||0)}</div><span class="sub">recettes brutes (avant frais Stripe)</span></div></div>
+  <h2>Jour par jour (30 derniers jours)</h2>
+  <div class="scroll"><table><thead><tr><th>Jour</th><th class="num">Visiteurs</th><th style="width:40%"></th><th class="num">Analyses gratuites</th><th class="num">Analyses payantes</th><th class="num">Paiements</th><th class="num">Recettes</th></tr></thead><tbody>
+  ${jours.map(j=>`<tr><td>${esc(day(j.jour))}</td><td class="num">${j.visiteurs}</td><td><div class="bar" style="width:${Math.round(j.visiteurs/max*100)}%"></div></td><td class="num">${j.analyses_gratuites}</td><td class="num">${j.analyses_payees}</td><td class="num">${j.paiements}</td><td class="num">${eur(j.recettes_centimes)}</td></tr>`).join('')}
+  </tbody></table></div>
+  <h2>D’où viennent les visiteurs (30 jours)</h2>
+  <table><tbody>${(d.sources||[]).map(s=>`<tr><td>${esc(s.source)}</td><td class="num">${Number(s.visiteurs)||0}</td></tr>`).join('')||'<tr><td class="sub">Pas encore de visite.</td></tr>'}</tbody></table>`;
+}
+$('#f').addEventListener('submit',async e=>{
+  e.preventDefault();const code=$('#code').value;if(!code)return;
+  $('#msg').textContent='Chargement…';$('#msg').className='sub';
+  try{
+    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({action:'lire',code})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.error||('erreur '+r.status));
+    $('#msg').textContent='Mis à jour à '+new Date().toLocaleTimeString('fr-FR');show(j);
+  }catch(err){$('#msg').textContent=err.message;$('#msg').className='err'}
+});
+}
+</script>
+</body>
+</html>
