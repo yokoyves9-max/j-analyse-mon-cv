@@ -150,7 +150,7 @@ pre{white-space:pre-wrap;font-size:13px;background:var(--soft);padding:12px;bord
 <body>
 <header class="top"><div class="brand"><i></i>J’analyse mon CV</div><div id="recs"></div><button id="solde" class="sold" data-act="pay" hidden></button><button class="pri" data-act="new" aria-label="Nouvelle offre">+<span class="lbl">Nouvelle offre</span></button></header>
 <main id="main"></main>
-<footer class="band foot"><div class="wrap"><p><b>Confidentialité.</b> Votre CV et vos analyses sont enregistrés uniquement dans ce navigateur. Au moment de l’analyse, le texte de l’offre et du CV est envoyé à notre serveur puis à l’IA Claude (Anthropic) pour produire le résultat ; J’analyse mon CV ne le conserve pas. Pour limiter les abus, nous gardons 30 jours une empreinte chiffrée de votre adresse IP, jamais l’adresse elle-même.</p><p>Les résultats sont une aide : ils ne garantissent pas la décision d’un recruteur. N’ajoutez à votre CV que des informations exactes.</p><p>© fluxemotion · <a href="#mentions" data-act="mentions">Mentions légales</a> · <a href="#cgv" data-act="cgv">Conditions de vente</a> · <a href="#analyses" data-act="pay">Mes analyses, abonnement et code d’accès</a> · Contact : yokoyves9@gmail.com</p></div></footer>
+<footer class="band foot"><div class="wrap"><p><b>Confidentialité.</b> Votre CV et vos analyses sont enregistrés uniquement dans ce navigateur. Au moment de l’analyse, le texte de l’offre et du CV est envoyé à notre serveur puis à l’IA Claude (Anthropic) pour produire le résultat ; J’analyse mon CV ne le conserve pas. Pour limiter les abus, nous gardons 30 jours une empreinte chiffrée de votre adresse IP, jamais l’adresse elle-même.</p><p>Les résultats sont une aide : ils ne garantissent pas la décision d’un recruteur. N’ajoutez à votre CV que des informations exactes.</p><p>© fluxemotion · <a href="#mentions" data-act="mentions">Mentions légales</a> · <a href="#cgv" data-act="cgv">Conditions d’utilisation</a> · <a href="#analyses" data-act="pay">Mes analyses</a> · Contact : yokoyves9@gmail.com</p></div></footer>
 <dialog id="dlg"></dialog>
 <input type="file" id="file" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp" hidden>
 <div id="dropov">Déposez votre CV ici</div>
@@ -185,7 +185,7 @@ async function call(fn,body){
   return j;
 }
 const api=(action,payload)=>call('analyse',{action,...payload});
-async function refreshSolde(){try{const j=await api('solde',{});S.solde={gratuites:+j.gratuites||0,credits:+j.credits||0,abonne_jusqu_au:j.abonne_jusqu_au||null};render()}catch(e){}}
+async function refreshSolde(){try{const j=await api('solde',{});S.solde=j.essai?{essai:true,restantes:+j.restantes||0,par_jour:+j.par_jour||3}:{gratuites:+j.gratuites||0,credits:+j.credits||0,abonne_jusqu_au:j.abonne_jusqu_au||null};render()}catch(e){}}
 
 const CATS=['Expérience','Compétences techniques','Gestion de projet','Sécurité / HSE','Formation & diplômes','Savoir-être','Mobilité & conditions'];
 const ST={rempli:['Rempli',1],partiel:['Partiel',.5],non_verifie:['Non vérifiable',.25],absent:['Absent',0]};
@@ -363,7 +363,8 @@ async function run(){
   const d=S.rec;if(S.busy)return;
   if((d.offre||'').trim().length<80)return toast('Collez d’abord le texte complet de l’offre.');
   if(!d.cvText||d.cvText.trim().length<80)return toast('Ajoutez d’abord votre CV.');
-  if(S.solde&&!S.solde.abonne_jusqu_au&&S.solde.gratuites+S.solde.credits<=0)return openPay();
+  if(S.solde&&S.solde.essai&&S.solde.restantes<=0)return toast(`Vos ${S.solde.par_jour} analyses gratuites du jour sont utilisées. Revenez demain !`);
+  if(S.solde&&!S.solde.essai&&!S.solde.abonne_jusqu_au&&S.solde.gratuites+S.solde.credits<=0)return openPay();
   await flush();
   let ok=false;
   try{
@@ -397,9 +398,18 @@ const CGV=`<h3>Conditions de vente</h3>
 const MENTIONS=`<h3>Mentions légales</h3>
 <p><b>Éditeur et directeur de la publication :</b> fluxemotion<br><b>Contact :</b> yokoyves9@gmail.com</p>
 <p><b>Hébergement du site :</b> GitHub, Inc. (service GitHub Pages), San Francisco, Californie, États-Unis (github.com)<br><b>Traitements serveur :</b> Supabase, serveurs situés à Paris, France (supabase.com)<br><b>Paiement :</b> Stripe (stripe.com) · <b>Analyse par IA :</b> Claude, Anthropic (anthropic.com)</p>
-<p><b>Données personnelles.</b> Votre CV et vos analyses restent dans votre navigateur. Au moment d’une analyse, le texte de l’offre et du CV est transmis à notre serveur puis à l’IA pour produire le résultat ; nous ne le conservons pas. Nous gardons une empreinte chiffrée de votre adresse IP (30 jours, anti-abus), un compteur anonyme de visites et l’historique des achats liés à votre code d’accès. Pour toute demande (accès, suppression) : yokoyves9@gmail.com.</p>`;
+<p><b>Données personnelles.</b> Votre CV et vos analyses restent dans votre navigateur. Au moment d’une analyse, le texte de l’offre et du CV est transmis à notre serveur puis à l’IA pour produire le résultat ; nous ne le conservons pas. Nous gardons une empreinte chiffrée de votre adresse IP (30 jours, anti-abus), un compteur anonyme de visites et le nombre d’analyses liées au code anonyme de votre navigateur. Le texte de l’offre et du CV transite par Anthropic, aux États-Unis, uniquement pour produire l’analyse. Pour toute demande (accès, suppression) : yokoyves9@gmail.com.</p>`;
 function openLegal(html){dlg.innerHTML=html+'<div class="row" style="justify-content:flex-end;margin-top:12px"><button data-act="dlg-cancel">Fermer</button></div>';if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
+const CGU=`<h3>Conditions d’utilisation</h3>
+<p><b>Version d’essai gratuite.</b> J’analyse mon CV est proposé gratuitement, sans inscription ni paiement, pendant sa phase d’essai. Chaque visiteur peut lancer 3 analyses par 24 heures ; le nombre total d’analyses par jour est aussi limité.</p>
+<p><b>Usage.</b> Le service est réservé à l’analyse de votre propre CV. N’y déposez pas le CV d’une autre personne sans son accord.</p>
+<p><b>Limites.</b> Les résultats sont produits par une intelligence artificielle : ils sont une aide, peuvent contenir des erreurs, et ne garantissent ni un entretien ni une embauche. N’ajoutez à votre CV que des informations exactes.</p>
+<p><b>Évolution.</b> Le service peut évoluer, être interrompu ou devenir payant ; aucun paiement ne vous sera jamais demandé sans votre accord explicite.</p>
+<p><b>Contact.</b> yokoyves9@gmail.com</p>`;
 function openPay(){
+  if(!S.solde||S.solde.essai){const s=S.solde||{restantes:3,par_jour:3};
+    dlg.innerHTML=`<h2>Version d’essai gratuite</h2><p>Vous pouvez lancer <b>${s.par_jour} analyses par 24 heures</b>, gratuitement et sans inscription. Il vous en reste <b>${s.restantes}</b> aujourd’hui.</p><details><summary>Lire les conditions d’utilisation</summary>${CGU}</details><div class="row" style="justify-content:flex-end;margin-top:14px"><button data-act="dlg-cancel">Fermer</button></div>`;
+    if(!dlg.open)dlg.showModal();return}
   const s=S.solde||{gratuites:0,credits:0},abo=s.abonne_jusqu_au,vide=!abo&&s.gratuites+s.credits<=0;
   const pl=(n,w)=>n+' '+w+(n>1?'s':'');
   dlg.innerHTML=`<h2>${abo?'Vous êtes abonné':vide?'Vos 2 analyses gratuites sont utilisées':'Mes analyses'}</h2>
@@ -435,7 +445,7 @@ const kOf=t=>{const row=t.closest('.krow');return row&&crits(S.rec).find(k=>k.id
 function render(){
   const ae=document.activeElement,id=ae&&ae.id;let ss=null,se=null;try{ss=ae.selectionStart;se=ae.selectionEnd}catch(e){}
   const openCfg=!!(app.querySelector('details.cfg')||{}).open,openCv=!!(app.querySelector('details.cvtxt')||{}).open;
-  {const b=$('#solde'),s=S.solde;if(s){b.hidden=false;b.textContent=s.abonne_jusqu_au?'Abonné':s.credits>0?s.credits+' analyse'+(s.credits>1?'s':'')+' payée'+(s.credits>1?'s':''):s.gratuites>0?s.gratuites+' gratuite'+(s.gratuites>1?'s':''):'Recharger';b.classList.toggle('empty0',!s.abonne_jusqu_au&&s.gratuites+s.credits<=0)}}
+  {const b=$('#solde'),s=S.solde;if(s&&s.essai){b.hidden=false;b.textContent='Gratuit · '+s.restantes+'/'+s.par_jour+' aujourd’hui';b.classList.toggle('empty0',s.restantes<=0)}else if(s){b.hidden=false;b.textContent=s.abonne_jusqu_au?'Abonné':s.credits>0?s.credits+' analyse'+(s.credits>1?'s':'')+' payée'+(s.credits>1?'s':''):s.gratuites>0?s.gratuites+' gratuite'+(s.gratuites>1?'s':''):'Recharger';b.classList.toggle('empty0',!s.abonne_jusqu_au&&s.gratuites+s.credits<=0)}}
   $('#recs').innerHTML=S.recs.length?`<select id="recSel" aria-label="Mes offres">${S.recs.map(r=>`<option value="${esc(r.id)}" ${S.rec&&S.rec.id===r.id?'selected':''}>${esc(r.titre||'Sans titre')}${r.entreprise?' – '+esc(r.entreprise):''}</option>`).join('')}</select>`:'';
   let h='';
   if(!S.ready)h+='<div class="band"><p class="sub"><span class="spin"></span> Chargement…</p></div>';
@@ -553,7 +563,7 @@ document.addEventListener('click',e=>{
     case 'checkout':return checkout(t,t.dataset.offre||'pack');
     case 'portail':return checkout(t,'portail');
     case 'mentions':return openLegal(MENTIONS);
-    case 'cgv':return openLegal(CGV);
+    case 'cgv':return openLegal(S.solde&&!S.solde.essai?CGV:CGU);
     case 'copytok':return copy(TOKEN,'Code copié : gardez-le en lieu sûr.');
     case 'usetok':{const v=($('#tokIn').value||'').trim();if(!TOK_RE.test(v))return toast('Ce code n’est pas valide.');TOKEN=v;try{localStorage.setItem(TK,v)}catch(e){}dlg.close();toast('Code enregistré sur cet appareil.');return refreshSolde()}
     case 'dlg-add':return addPasted();

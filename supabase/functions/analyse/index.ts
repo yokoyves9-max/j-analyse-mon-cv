@@ -12,6 +12,11 @@ const SALT = Deno.env.get("SEL_IP") ?? "j-analyse-mon-cv";
 const GRATUITES = Number(Deno.env.get("ANALYSES_GRATUITES") ?? 2);
 const GRATUITES_PAR_IP = Number(Deno.env.get("GRATUITES_PAR_IP_30J") ?? 4);
 const ABONNE_PAR_JOUR = Number(Deno.env.get("ABONNE_ANALYSES_PAR_JOUR") ?? 10);
+// Version d'essai gratuite tant que MODE_PAYANT n'est pas « oui » : quota quotidien, sans paiement.
+const PAYANT = (Deno.env.get("MODE_PAYANT") ?? "non") === "oui";
+const ESSAI_PAR_JOUR = Number(Deno.env.get("ESSAI_ANALYSES_PAR_JOUR") ?? 3);
+const ESSAI_PAR_IP = Number(Deno.env.get("ESSAI_ANALYSES_PAR_IP_JOUR") ?? 6);
+const ESSAI_GLOBAL = Number(Deno.env.get("ESSAI_ANALYSES_GLOBAL_JOUR") ?? 100);
 
 const CATS = ["Expérience", "Compétences techniques", "Gestion de projet", "Sécurité / HSE", "Formation & diplômes", "Savoir-être", "Mobilité & conditions"];
 const cors = {
@@ -63,7 +68,27 @@ async function claude(content: unknown, maxTokens: number) {
   return (j.content ?? []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("");
 }
 
+const hier = () => new Date(Date.now() - 86400000).toISOString();
+async function essaiRestant(tokenHash: string) {
+  const { count } = await sb.from("analyses").select("id", { count: "exact", head: true }).eq("token_hash", tokenHash).gte("created_at", hier());
+  return Math.max(0, ESSAI_PAR_JOUR - (count ?? 0));
+}
+async function essaiPrendre(tokenHash: string, ipHash: string) {
+  const [moi, ip, tous] = await Promise.all([
+    sb.from("analyses").select("id", { count: "exact", head: true }).eq("token_hash", tokenHash).gte("created_at", hier()),
+    sb.from("analyses").select("id", { count: "exact", head: true }).eq("ip_hash", ipHash).gte("created_at", hier()),
+    sb.from("analyses").select("id", { count: "exact", head: true }).gte("created_at", hier()),
+  ]);
+  if (moi.error || ip.error || tous.error) throw new Err(503, "Service momentanément indisponible.");
+  if ((moi.count ?? 0) >= ESSAI_PAR_JOUR || (ip.count ?? 0) >= ESSAI_PAR_IP) throw new Err(429, `Version d'essai gratuite : ${ESSAI_PAR_JOUR} analyses par 24 heures. Revenez demain !`);
+  if ((tous.count ?? 0) >= ESSAI_GLOBAL) throw new Err(429, "Le service a atteint sa limite du jour pendant la version d'essai. Revenez demain !");
+  const { data, error } = await sb.from("analyses").insert({ token_hash: tokenHash, ip_hash: ipHash, mode: "gratuit" }).select("id").single();
+  if (error) throw new Err(503, "Service momentanément indisponible.");
+  return data.id as number;
+}
+
 async function solde(tokenHash: string) {
+  if (!PAYANT) return { essai: true, par_jour: ESSAI_PAR_JOUR, restantes: await essaiRestant(tokenHash) };
   const { data } = await sb.from("clients").select("gratuites_utilisees, credits, abonne_jusqu_au").eq("token_hash", tokenHash).maybeSingle();
   const abo = data?.abonne_jusqu_au && new Date(data.abonne_jusqu_au) > new Date() ? data.abonne_jusqu_au : null;
   return { gratuites: Math.max(0, GRATUITES - (data?.gratuites_utilisees ?? 0)), credits: data?.credits ?? 0, abonne_jusqu_au: abo };
@@ -175,6 +200,17 @@ Deno.serve(async (req) => {
     const ipHash = await hash(ip);
     await checkLimit(ipHash, action);
     if (action !== "analyse") return json({ text: await claude(content, maxTokens) });
+
+    if (!PAYANT) {
+      const ligne = await essaiPrendre(tokenHash, ipHash);
+      try {
+        const text = await claude(content, maxTokens);
+        return json({ text, mode: "essai", solde: await solde(tokenHash) });
+      } catch (e) {
+        await sb.from("analyses").delete().eq("id", ligne);
+        throw e;
+      }
+    }
 
     const { data: mode, error } = await sb.rpc("consommer_analyse", { p_token: tokenHash, p_ip: ipHash, p_max_gratuit: GRATUITES, p_max_ip: GRATUITES_PAR_IP, p_max_abonne_jour: ABONNE_PAR_JOUR });
     if (error) throw new Err(503, "Service momentanément indisponible.");
